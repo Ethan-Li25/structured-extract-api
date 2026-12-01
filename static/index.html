@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>大模型配置 · 商机信息结构化处理</title>
+<style>
+  :root { --primary:#2563eb; --border:#e5e7eb; --bg:#f9fafb; --ok:#16a34a; --err:#dc2626; --hint:#6b7280; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:#1f2937; }
+  header { background:#fff; border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; }
+  .tabs button { border:1px solid var(--border); background:#fff; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .tabs button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+  main { max-width:1200px; margin:24px auto; padding:0 24px; }
+  .panel { display:none; background:#fff; border:1px solid var(--border); border-radius:10px; padding:24px; }
+  .panel.active { display:block; }
+  .field { margin-bottom:16px; }
+  .field label { display:block; font-size:13px; color:#374151; margin-bottom:6px; font-weight:600; }
+  .field .hint { font-weight:400; color:var(--hint); font-size:12px; display:block; margin-top:4px; line-height:1.5; }
+  input, select, textarea { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; font-family:inherit; }
+  textarea { min-height:160px; resize:vertical; font-family:Consolas,Menlo,monospace; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .actions { margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button.primary { background:var(--primary); color:#fff; border:none; padding:8px 18px; border-radius:6px; cursor:pointer; font-size:14px; }
+  button.primary:hover { background:#1d4ed8; }
+  button.secondary { background:#fff; color:#374151; border:1px solid var(--border); padding:8px 14px; border-radius:6px; cursor:pointer; font-size:14px; }
+  button.chip { background:#f3f4f6; color:#374151; border:1px solid var(--border); padding:5px 10px; border-radius:14px; cursor:pointer; font-size:12px; }
+  button.chip:hover { background:#e5e7eb; }
+  .toast { font-size:13px; padding:6px 10px; border-radius:6px; }
+  .toast.ok { color:var(--ok); background:#f0fdf4; border:1px solid #bbf7d0; }
+  .toast.err { color:var(--err); background:#fef2f2; border:1px solid #fecaca; }
+  pre { background:#0f172a; color:#e2e8f0; padding:14px; border-radius:8px; overflow:auto; font-size:12px; max-height:500px; margin:0; }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  textarea.tall { min-height:340px; }
+  .badge { font-size:11px; padding:2px 8px; border-radius:10px; background:#eef2ff; color:#4338ca; }
+  .stat { font-size:12px; color:var(--hint); }
+  .info-box { background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:10px 12px; font-size:12px; color:#1e40af; margin-bottom:16px; line-height:1.6; }
+  .info-box b { color:#1e3a8a; }
+  .prompt-split { display:grid; grid-template-columns:1fr 3fr; gap:12px; align-items:start; }
+  .prompt-left { border:1px solid var(--border); border-radius:6px; overflow:hidden; display:flex; flex-direction:column; background:#fff; height:600px; }
+  .prompt-left h4 { margin:0; padding:8px 10px; font-size:12px; background:#f3f4f6; border-bottom:1px solid var(--border); color:#374151; font-weight:600; }
+  .field-item { padding:8px 10px; cursor:pointer; border-bottom:1px solid var(--border); font-size:12px; line-height:1.4; display:flex; justify-content:space-between; align-items:center; }
+  .field-item:last-child { border-bottom:none; }
+  .field-item:hover { background:#f3f4f6; }
+  .field-item.active { background:#dbeafe; color:#1e40af; }
+  .field-item .fname { font-weight:600; }
+  .field-item .ftype { font-size:10px; color:var(--hint); background:#f1f5f9; padding:1px 5px; border-radius:3px; margin-left:4px; }
+  .field-item .del { color:var(--err); cursor:pointer; font-size:14px; padding:0 4px; margin-left:4px; }
+  .field-item .del:hover { color:#991b1b; }
+  .prompt-right { border:1px solid var(--border); border-radius:6px; padding:12px; display:flex; flex-direction:column; background:#fff; overflow:visible; }
+  .prompt-right .placeholder { color:var(--hint); font-size:13px; font-style:italic; padding:20px 8px; text-align:center; margin:auto; }
+  .prompt-right textarea { resize:vertical; }
+  .prompt-right .actions { margin-top:8px; flex-shrink:0; }
+  .prompt-right .head { margin-bottom:8px; flex-shrink:0; }
+  .input-with-btn { display:flex; gap:8px; }
+  .input-with-btn input { flex:1; }
+  .test-stack { display:flex; flex-direction:column; gap:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>大模型配置 · 商机信息结构化处理</h1>
+  <span class="badge" id="envBadge">未启用</span>
+  <span class="stat" id="fieldStat"></span>
+  <div class="tabs" style="margin-left:auto">
+    <button data-tab="model" class="active">API配置</button>
+    <button data-tab="prompts">提示词设置</button>
+    <button data-tab="text">处理参数</button>
+    <button data-tab="test">在线测试</button>
+  </div>
+</header>
+
+<main>
+  <!-- 1. API配置 -->
+  <section class="panel active" id="tab-model">
+    <div class="info-box">
+      <b>提示：</b>选择厂商后会自动填入 Base URL 与推荐模型；输入 API Key 后点「获取模型列表」可拉取该账户实际可用的模型。
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>厂商 provider</label>
+        <select id="m_provider" onchange="onProviderChange()">
+          <option value="openai">OpenAI</option>
+          <option value="zhipu">智谱 GLM</option>
+          <option value="qwen">通义千问</option>
+          <option value="kimi">Moonshot Kimi</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="custom">自定义</option>
+        </select>
+        <span class="hint">决定 JSON 模式是否可用，并自动关联 Base URL 与推荐模型</span>
+      </div>
+      <div class="field">
+        <label>模型名称 model_name</label>
+        <div class="input-with-btn">
+          <input id="m_model_name" placeholder="gpt-4o-mini / glm-4 / qwen-plus ..." />
+          <select id="m_model_select" onchange="onModelSelect()" style="width:170px">
+            <option value="">— 推荐模型 —</option>
+          </select>
+          <button class="secondary" onclick="fetchModels()">获取模型列表</button>
+        </div>
+        <span class="hint" id="model_hint">可手输或从下拉选；点「获取模型列表」用当前 API Key 拉取账户实际可用的模型</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>API Key</label>
+        <input id="m_api_key" type="password" placeholder="sk-..." oninput="onApiKeyInput()" />
+        <span class="hint" id="api_key_hint">各厂商控制台获取，本服务仅用于调用大模型，不会上传到任何第三方</span>
+      </div>
+      <div class="field">
+        <label>Base URL</label>
+        <input id="m_base_url" placeholder="https://api.openai.com/v1" />
+        <span class="hint">OpenAI 兼容协议的根地址（不要含 /chat/completions），运行时会自动拼接</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>温度 temperature (0-2)</label>
+        <input id="m_temperature" type="number" step="0.1" min="0" max="2" />
+        <span class="hint">0=最确定，2=最随机；信息提取任务建议 0-0.3</span>
+      </div>
+      <div class="field">
+        <label>最大 tokens max_tokens</label>
+        <input id="m_max_tokens" type="number" min="1" />
+        <span class="hint">推理模型建议 8000+，普通模型 2k-4k</span>
+      </div>
+    </div>
+    <div class="field">
+      <label><input type="checkbox" id="m_enabled" style="width:auto;margin-right:6px" />启用此大模型</label>
+      <span class="hint">启用后 /api/extract 才可调用</span>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="saveModel()">保存配置</button>
+      <button class="secondary" onclick="testConnection()">测试连通性</button>
+      <span class="toast" id="modelToast"></span>
+    </div>
+  </section>
+
+  <!-- 2. 提示词设置（系统提示词 + 提取规则 + 字段设置/提示词） -->
+  <section class="panel" id="tab-prompts">
+    <div class="info-box">
+      <b>三部分合一：</b>① 系统提示词 + ② 提取规则 + ③ 字段设置与提示词。前两项直接编辑保存；③ 可添加/删除字段、编辑字段属性、设置字段说明和专属提示词。
+    </div>
+    <div class="field">
+      <label>① 系统提示词 system_prompt</label>
+      <textarea id="p_system_prompt"></textarea>
+      <span class="hint">大模型的 system 角色，约束模型的整体行为</span>
+    </div>
+    <div class="field">
+      <label>② 提取规则 extract_rules</label>
+      <textarea id="p_extract_rules"></textarea>
+      <span class="hint">只写提取规则与输出格式，字段说明由③自动拼接</span>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="savePrompts()">保存 ①②</button>
+      <button class="secondary" onclick="loadConfig()">重新加载</button>
+      <span class="toast" id="promptsToast"></span>
+    </div>
+    <div class="field" style="margin-top:20px">
+      <label>③ 字段设置与提示词（左：字段列表可增删 · 右：编辑字段属性+提示词）</label>
+      <div class="prompt-split">
+        <div class="prompt-left">
+          <h4>字段列表（共 <span id="fieldListCount">0</span> 个）</h4>
+          <div style="padding:8px;border-bottom:1px solid var(--border)">
+            <button class="primary" style="width:100%" onclick="addField()">+ 添加字段</button>
+          </div>
+          <div id="fieldListItems" style="flex:1;overflow:auto"></div>
+        </div>
+        <div class="prompt-right" id="fieldEditor" style="display:none">
+          <div class="head">
+            <label style="font-size:13px;font-weight:600;color:#1f2937;margin-bottom:8px;display:block">编辑字段属性与提示词</label>
+          </div>
+          <div id="fieldBelongSection" style="display:none;margin-bottom:12px;padding:8px 10px;background:#f9fafb;border:1px solid var(--border);border-radius:6px">
+            <div class="row" style="grid-template-columns:1fr 2fr">
+              <div class="field" style="margin-bottom:0">
+                <label style="font-size:12px">字段归属</label>
+                <select id="fe_belong" onchange="onBelongChange()">
+                  <option value="root">主字段（顶层）</option>
+                  <option value="sub">子字段</option>
+                </select>
+              </div>
+              <div class="field" id="fe_parent_wrap" style="margin-bottom:0;display:none">
+                <label style="font-size:12px">归属父字段</label>
+                <select id="fe_parent"></select>
+              </div>
+            </div>
+          </div>
+          <div style="flex:1;padding-right:4px">
+            <div class="row">
+              <div class="field"><label>字段名称 name</label><input id="fe_name" /></div>
+              <div class="field"><label>类型 type</label>
+                <select id="fe_type" onchange="onTypeChange()"><option value="string">string</option><option value="number">number</option><option value="boolean">boolean</option><option value="object">object</option><option value="array">array</option></select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field"><label>必填 required</label><select id="fe_required"><option value="false">否</option><option value="true">是</option></select></div>
+              <div class="field"><label>最大长度 max_length</label><input id="fe_max_length" type="number" value="0" /></div>
+            </div>
+            <div class="field">
+              <label><input type="checkbox" id="fe_is_parent" style="width:auto;margin-right:6px" />作为父字段（可包含子字段，不限 type）</label>
+            </div>
+            <div class="row">
+              <div class="field"><label>枚举值 enum（逗号分隔）</label><input id="fe_enum" placeholder="A,B,C" /></div>
+              <div class="field"><label>正则 pattern</label><input id="fe_pattern" placeholder="^\d{4}-\d{2}-\d{2}$" /></div>
+            </div>
+            <div class="row">
+              <div class="field"><label>最小值 min_value</label><input id="fe_min_value" type="number" step="any" /></div>
+              <div class="field"><label>最大值 max_value</label><input id="fe_max_value" type="number" step="any" /></div>
+            </div>
+            <div class="field"><label>字段说明 description</label><textarea id="fe_description" oninput="autoResizeTextarea(this)" style="min-height:60px;resize:none;overflow:hidden"></textarea></div>
+            <div class="field"><label>字段提示词 prompt</label><textarea id="fe_prompt" oninput="autoResizeTextarea(this)" style="min-height:100px;resize:none;overflow:hidden" placeholder="该字段的专属提取提示词，为空则回退到 description"></textarea></div>
+            <div id="subfieldSection" style="display:none;margin-top:12px;padding-top:12px;border-top:2px dotted var(--border)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <label style="margin:0;font-size:13px;color:#374151;font-weight:600">子字段（<span id="subfieldCount">0</span>）</label>
+                <button class="chip" onclick="addSubfield()">+ 添加子字段</button>
+              </div>
+              <div id="subfieldList" style="max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:6px"></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary" onclick="saveFieldProps()">保存字段</button>
+            <button class="secondary" onclick="deleteCurrentField()">删除此字段</button>
+            <span class="toast" id="fieldEditorToast"></span>
+          </div>
+        </div>
+        <div class="prompt-right" id="fieldEditorPlaceholder">
+          <div class="placeholder">← 点击左侧「添加字段」或选择已有字段开始编辑</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 处理参数 -->
+  <section class="panel" id="tab-text">
+    <div class="row">
+      <div class="field"><label>日期格式</label><input id="t_date_format" /><span class="hint">默认 yyyy-MM-dd</span></div>
+      <div class="field"><label>金额单位</label><input id="t_amount_unit" /><span class="hint">默认元</span></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>单次输入最大字符数</label><input id="t_max_input_length" type="number" /></div>
+      <div class="field"><label>超长文本分段阈值</label><input id="t_chunk_size" type="number" /></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>解析失败重试次数</label><input id="t_retry_count" type="number" /></div>
+      <div class="field"><label>单次调用超时秒数</label><input id="t_timeout" type="number" /></div>
+    </div>
+    <div class="field">
+      <label><input type="checkbox" id="t_allow_guess" style="width:auto;margin-right:6px" />允许模型猜测补全缺失字段</label>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="saveText()">保存参数</button>
+      <span class="toast" id="textToast"></span>
+    </div>
+  </section>
+
+  <!-- 4. 在线测试 -->
+  <section class="panel" id="tab-test">
+    <div class="info-box"><b>上下布局：</b>上方粘贴原始信息并提交提取；下方展示结构化 JSON 结果。</div>
+    <div class="test-stack">
+      <div class="field">
+        <label>原始信息</label>
+        <textarea id="raw_text" class="tall" placeholder="粘贴原始杂乱信息..."></textarea>
+        <div class="actions">
+          <button class="primary" onclick="runExtract()">开始提取</button>
+          <button class="secondary" onclick="clearResult()">清空结果</button>
+          <span class="toast" id="testToast"></span>
+        </div>
+      </div>
+      <div class="field">
+        <label>结构化结果 JSON</label>
+        <pre id="result">点击「开始提取」后此处显示结果</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const API = "";
+let PROVIDERS = {};
+const KNOWN_BASE_URLS = new Set();
+let CURRENT_FIELDS = [];
+let EDITING_FIELD_INDEX = -1;
+
+function toast(el, msg, ok=true){ el.textContent=msg; el.className="toast "+(ok?"ok":"err"); }
+function clearToast(el){ setTimeout(()=>el.textContent="",5000); }
+function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+async function jget(p){ const r=await fetch(API+p); if(!r.ok){const d=await r.json().catch(()=>({})); throw new Error(d.detail||r.status);} return r.json(); }
+async function jput(p,b){ const r=await fetch(API+p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); if(!r.ok){const d=await r.json().catch(()=>({})); throw new Error(d.detail||r.status);} return r.json(); }
+async function jpost(p,b){ const r=await fetch(API+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); const d=await r.json(); if(!r.ok) throw new Error(d.detail||r.statusText); return d; }
+
+async function loadProviders(){
+  try{ PROVIDERS = await jget("/api/providers"); Object.values(PROVIDERS).forEach(p => { if(p.base_url) KNOWN_BASE_URLS.add(p.base_url); }); }catch(e){ console.warn("load providers failed:",e.message); }
+}
+
+function onProviderChange(){
+  const info = PROVIDERS[document.getElementById("m_provider").value];
+  if(!info) return;
+  const cur = document.getElementById("m_base_url").value.trim();
+  if(!cur || KNOWN_BASE_URLS.has(cur)){ document.getElementById("m_base_url").value = info.base_url; }
+  refreshModelSelect(info.models);
+  document.getElementById("api_key_hint").textContent = info.key_hint || "各厂商控制台获取";
+  document.getElementById("model_hint").textContent = "推荐："+(info.models.join(", ")||"")+"；"+(info.json_mode?"支持 JSON 模式":"不支持 JSON 模式");
+}
+
+function onApiKeyInput(){
+  const info = PROVIDERS[document.getElementById("m_provider").value];
+  if(!info) return;
+  const key = document.getElementById("m_api_key").value;
+  if(info.key_prefix && key && !key.startsWith(info.key_prefix)){
+    toast(document.getElementById("modelToast"), "提示："+info.name+" 的 Key 通常以 "+info.key_prefix+" 开头", false);
+    clearToast(document.getElementById("modelToast"));
+  }
+}
+
+function refreshModelSelect(models){
+  const sel = document.getElementById("m_model_select");
+  const cur = document.getElementById("m_model_name").value.trim();
+  sel.innerHTML = '<option value="">— 推荐模型 —</option>';
+  (models||[]).forEach(m => { const o=document.createElement("option"); o.value=m; o.textContent=m; sel.appendChild(o); });
+  if(cur && (models||[]).includes(cur)) sel.value = cur;
+}
+
+function onModelSelect(){ const v=document.getElementById("m_model_select").value; if(v) document.getElementById("m_model_name").value=v; }
+
+async function fetchModels(){
+  try{
+    const r = await jget("/api/models");
+    const models = r.models || [];
+    if(!models.length){ toast(document.getElementById("modelToast"),"未返回任何模型",false); clearToast(document.getElementById("modelToast")); return; }
+    if(!document.getElementById("m_model_name").value.trim()) document.getElementById("m_model_name").value = models[0];
+    refreshModelSelect(models);
+    toast(document.getElementById("modelToast"),"已拉取 "+models.length+" 个可用模型",true);
+  }catch(e){ toast(document.getElementById("modelToast"),"拉取失败："+e.message,false); }
+  clearToast(document.getElementById("modelToast"));
+}
+
+async function testConnection(){
+  try{ const r=await jget("/api/models"); toast(document.getElementById("modelToast"),"连通正常，"+((r.models||[]).length)+" 个模型",true); }
+  catch(e){ toast(document.getElementById("modelToast"),"连通失败："+e.message,false); }
+  clearToast(document.getElementById("modelToast"));
+}
+
+async function loadConfig(){
+  try{
+    const cfg = await jget("/api/config");
+    const m=cfg.model, p=cfg.prompts, t=cfg.text, f=cfg.fields;
+    document.getElementById("m_provider").value=m.provider;
+    document.getElementById("m_model_name").value=m.model_name;
+    document.getElementById("m_api_key").value=m.api_key;
+    document.getElementById("m_base_url").value=m.base_url;
+    document.getElementById("m_temperature").value=m.temperature;
+    document.getElementById("m_max_tokens").value=m.max_tokens;
+    document.getElementById("m_enabled").checked=m.enabled;
+    document.getElementById("p_system_prompt").value=p.system_prompt;
+    document.getElementById("p_extract_rules").value=p.extract_rules;
+    document.getElementById("t_date_format").value=t.date_format;
+    document.getElementById("t_amount_unit").value=t.amount_unit;
+    document.getElementById("t_max_input_length").value=t.max_input_length;
+    document.getElementById("t_chunk_size").value=t.chunk_size;
+    document.getElementById("t_retry_count").value=t.retry_count;
+    document.getElementById("t_timeout").value=t.timeout;
+    document.getElementById("t_allow_guess").checked=t.allow_guess;
+    CURRENT_FIELDS = f || [];
+    updateFieldStat();
+    updateBadge(m.enabled, m.model_name);
+    onProviderChange();
+    renderFieldList();
+  }catch(e){ alert("加载配置失败："+e.message); }
+}
+
+function updateBadge(enabled, name){
+  const b=document.getElementById("envBadge");
+  b.textContent = enabled ? "已启用 · "+name : "未启用";
+  b.style.background = enabled ? "#dcfce7" : "#eef2ff";
+  b.style.color = enabled ? "#166534" : "#4338ca";
+}
+
+function updateFieldStat(){
+  let count=CURRENT_FIELDS.length, sub=0;
+  CURRENT_FIELDS.forEach(f=>{ if(f.subfields) sub+=f.subfields.length; });
+  document.getElementById("fieldStat").textContent = "字段 "+count+" 项 · 子字段 "+sub+" 项";
+}
+
+async function saveModel(){
+  const body={ provider:document.getElementById("m_provider").value, model_name:document.getElementById("m_model_name").value, api_key:document.getElementById("m_api_key").value, base_url:document.getElementById("m_base_url").value, temperature:parseFloat(document.getElementById("m_temperature").value), max_tokens:parseInt(document.getElementById("m_max_tokens").value), enabled:document.getElementById("m_enabled").checked };
+  try{ await jput("/api/config/model",body); toast(document.getElementById("modelToast"),"已保存",true); updateBadge(body.enabled, body.model_name); }
+  catch(e){ toast(document.getElementById("modelToast"),"保存失败："+e.message,false); }
+  clearToast(document.getElementById("modelToast"));
+}
+
+async function savePrompts(){
+  const body={ system_prompt:document.getElementById("p_system_prompt").value, extract_rules:document.getElementById("p_extract_rules").value };
+  try{ await jput("/api/config/prompts",body); toast(document.getElementById("promptsToast"),"已保存",true); }
+  catch(e){ toast(document.getElementById("promptsToast"),"保存失败："+e.message,false); }
+  clearToast(document.getElementById("promptsToast"));
+}
+
+// =============== 字段设置与提示词（支持父子结构） ===============
+let EDITING_FIELD_PATH = null; // null=未选, ""=新顶层字段, "follow"=顶层, "follow.visit_date"=子字段
+
+// 按路径递归获取字段对象
+function getFieldByPath(fields, path){
+  if(!path) return null;
+  const parts = path.split(".");
+  let list = fields, f = null;
+  for(let i=0; i<parts.length; i++){
+    f = list.find(x => x.name === parts[i]);
+    if(!f) return null;
+    if(i < parts.length-1) list = (f.subfields||[]);
+  }
+  return f;
+}
+
+// 按路径递归获取父字段列表和索引
+function getFieldParentAndIndex(fields, path){
+  const parts = path.split(".");
+  let list = fields;
+  for(let i=0; i<parts.length-1; i++){
+    const f = list.find(x => x.name === parts[i]);
+    if(!f) return null;
+    list = f.subfields || (f.subfields = []);
+  }
+  const name = parts[parts.length-1];
+  const idx = list.findIndex(x => x.name === name);
+  return {list, idx, name};
+}
+
+function renderFieldList(){
+  const c = document.getElementById("fieldListItems");
+  document.getElementById("fieldListCount").textContent = CURRENT_FIELDS.length;
+  if(!CURRENT_FIELDS.length){ c.innerHTML = '<div style="color:var(--hint);font-style:italic;padding:20px 8px;text-align:center">暂无字段，点上方添加字段</div>'; return; }
+  let html = "";
+  CURRENT_FIELDS.forEach((f, i) => {
+    const path = f.name;
+    let tags = '<span class="ftype">'+escapeHtml(f.type||"string")+'</span>';
+    if(f.required) tags += '<span class="ftype" style="background:#fef2f2;color:#dc2626">必填</span>';
+    if(f.is_parent || f.type === "object" || f.type === "array") tags += '<span class="ftype" style="background:#f0fdf4;color:#16a34a">父</span>';
+    html += '<div class="field-item'+(EDITING_FIELD_PATH===path?" active":"")+'" onclick="selectFieldByPath(\''+path+'\')" style="padding-left:10px">'+
+      '<div><span class="fname">'+escapeHtml(f.name||"")+'</span> '+tags+'</div>'+
+      '<span class="del" onclick="event.stopPropagation();deleteFieldByPath(\''+path+'\');" title="删除">x</span></div>';
+    // 子字段缩进
+    if(f.subfields && f.subfields.length){
+      f.subfields.forEach((sf, j) => {
+        const subpath = path+"."+sf.name;
+        let stags = '<span class="ftype">'+escapeHtml(sf.type||"string")+'</span>';
+        if(sf.required) stags += '<span class="ftype" style="background:#fef2f2;color:#dc2626">必填</span>';
+        html += '<div class="field-item'+(EDITING_FIELD_PATH===subpath?" active":"")+'" onclick="selectFieldByPath(\''+subpath+'\')" style="padding-left:28px;font-size:11px">'+
+          '<div><span style="color:var(--hint)">└</span> <span class="fname">'+escapeHtml(sf.name||"")+'</span> '+stags+'</div>'+
+          '<span class="del" onclick="event.stopPropagation();deleteFieldByPath(\''+subpath+'\');" title="删除">x</span></div>';
+      });
+    }
+  });
+  c.innerHTML = html;
+}
+
+function autoResizeTextarea(el){
+  if(!el) return;
+  el.style.height = 'auto';
+  el.style.height = Math.max(el.scrollHeight + 10, parseInt(el.style.minHeight||'60')) + 'px';
+}
+
+function fillFieldEditor(f){
+  document.getElementById("fe_name").value = f ? (f.name||"") : "";
+  document.getElementById("fe_type").value = f ? (f.type||"string") : "string";
+  document.getElementById("fe_required").value = f ? String(f.required||false) : "false";
+  document.getElementById("fe_max_length").value = f ? (f.max_length||0) : 0;
+  document.getElementById("fe_is_parent").checked = f ? (f.is_parent||false) : false;
+  document.getElementById("fe_enum").value = f ? (f.enum||[]).join(",") : "";
+  document.getElementById("fe_pattern").value = f ? (f.pattern||"") : "";
+  document.getElementById("fe_min_value").value = (f && f.min_value!=null) ? f.min_value : "";
+  document.getElementById("fe_max_value").value = (f && f.max_value!=null) ? f.max_value : "";
+  document.getElementById("fe_description").value = f ? (f.description||"") : "";
+  document.getElementById("fe_prompt").value = f ? (f.prompt||"") : "";
+  autoResizeTextarea(document.getElementById("fe_description"));
+  autoResizeTextarea(document.getElementById("fe_prompt"));
+  // 归属选择器：仅新建字段时显示
+  const belongSec = document.getElementById("fieldBelongSection");
+  belongSec.style.display = f ? "none" : "block";
+  if(!f){ refreshParentSelect(); onBelongChange(); }
+  // 子字段区域：is_parent=true 或 type=object/array 时显示
+  const subSec = document.getElementById("subfieldSection");
+  const type = f ? (f.type||"string") : "string";
+  const isParent = f ? (f.is_parent||false) : false;
+  if(type === "object" || type === "array" || isParent){
+    subSec.style.display = "block";
+    renderSubfieldList(f);
+  } else {
+    subSec.style.display = "none";
+  }
+}
+
+// 刷新父字段下拉（列出所有 is_parent=true 或 type=object/array 的字段）
+function refreshParentSelect(){
+  const sel = document.getElementById("fe_parent");
+  const parents = CURRENT_FIELDS.filter(f => f.is_parent || f.type === "object" || f.type === "array");
+  sel.innerHTML = "";
+  if(!parents.length){
+    sel.innerHTML = '<option value="">（无可用父字段，请先勾选「作为父字段」）</option>';
+    return;
+  }
+  parents.forEach(f => { const o=document.createElement("option"); o.value=f.name; o.textContent=f.name+" ["+f.type+"]"+(f.is_parent?" [父]":""); sel.appendChild(o); });
+}
+
+function onBelongChange(){
+  const isSub = document.getElementById("fe_belong").value === "sub";
+  document.getElementById("fe_parent_wrap").style.display = isSub ? "block" : "none";
+}
+
+function onTypeChange(){
+  const type = document.getElementById("fe_type").value;
+  if(type === "object" || type === "array"){
+    document.getElementById("fe_is_parent").checked = true;
+    document.getElementById("subfieldSection").style.display = "block";
+  } else {
+    document.getElementById("subfieldSection").style.display = document.getElementById("fe_is_parent").checked ? "block" : "none";
+  }
+}
+
+function renderSubfieldList(f){
+  const subs = (f && f.subfields) || [];
+  document.getElementById("subfieldCount").textContent = subs.length;
+  const c = document.getElementById("subfieldList");
+  if(!subs.length){ c.innerHTML = '<div style="color:var(--hint);font-style:italic;padding:10px;text-align:center;font-size:11px">暂无子字段</div>'; return; }
+  c.innerHTML = subs.map((sf, i) => {
+    let tags = '<span class="ftype">'+escapeHtml(sf.type||"string")+'</span>';
+    if(sf.required) tags += '<span class="ftype" style="background:#fef2f2;color:#dc2626">必填</span>';
+    const subpath = EDITING_FIELD_PATH + "." + sf.name;
+    return '<div class="field-item'+(EDITING_FIELD_PATH===subpath?" active":"")+'" onclick="selectFieldByPath(\''+subpath+'\')" style="font-size:11px">'+
+      '<div><span class="fname">'+escapeHtml(sf.name||"")+'</span> '+tags+'</div>'+
+      '<span class="del" onclick="deleteFieldByPath(\''+subpath+'\');event.stopPropagation();" title="删除">x</span></div>';
+  }).join("");
+}
+
+function addField(){
+  EDITING_FIELD_PATH = "";
+  document.getElementById("fieldEditor").style.display = "flex";
+  document.getElementById("fieldEditorPlaceholder").style.display = "none";
+  fillFieldEditor(null);
+  document.getElementById("fe_name").focus();
+  renderFieldList();
+}
+
+function addSubfield(){
+  if(!EDITING_FIELD_PATH){ toast(document.getElementById("fieldEditorToast"),"请先保存当前字段",false); clearToast(document.getElementById("fieldEditorToast")); return; }
+  const parent = getFieldByPath(CURRENT_FIELDS, EDITING_FIELD_PATH);
+  if(!parent) return;
+  if(!parent.subfields) parent.subfields = [];
+  // 先保存当前编辑的字段（如果有修改）
+  const newSub = {name:"new_subfield", type:"string", required:false, enum:[], pattern:"", max_length:0, min_value:null, max_value:null, description:"", prompt:"", subfields:[]};
+  parent.subfields.push(newSub);
+  // 切换到新子字段
+  EDITING_FIELD_PATH = EDITING_FIELD_PATH + "." + newSub.name;
+  fillFieldEditor(newSub);
+  renderFieldList();
+  document.getElementById("fe_name").focus();
+  document.getElementById("fe_name").select();
+}
+
+function selectFieldByPath(path){
+  EDITING_FIELD_PATH = path;
+  const f = getFieldByPath(CURRENT_FIELDS, path);
+  if(!f) return;
+  document.getElementById("fieldEditor").style.display = "flex";
+  document.getElementById("fieldEditorPlaceholder").style.display = "none";
+  fillFieldEditor(f);
+  renderFieldList();
+}
+
+function readFieldFromEditor(){
+  const name = document.getElementById("fe_name").value.trim();
+  const enumStr = document.getElementById("fe_enum").value.trim();
+  const minVal = document.getElementById("fe_min_value").value.trim();
+  const maxVal = document.getElementById("fe_max_value").value.trim();
+  return {
+    name: name,
+    type: document.getElementById("fe_type").value,
+    required: document.getElementById("fe_required").value === "true",
+    max_length: parseInt(document.getElementById("fe_max_length").value) || 0,
+    is_parent: document.getElementById("fe_is_parent").checked,
+    enum: enumStr ? enumStr.split(",").map(s => s.trim()).filter(s => s) : [],
+    pattern: document.getElementById("fe_pattern").value.trim(),
+    min_value: minVal !== "" ? parseFloat(minVal) : null,
+    max_value: maxVal !== "" ? parseFloat(maxVal) : null,
+    description: document.getElementById("fe_description").value,
+    prompt: document.getElementById("fe_prompt").value,
+    subfields: []
+  };
+}
+
+async function saveFieldProps(){
+  try{
+    const field = readFieldFromEditor();
+    if(!field.name){ toast(document.getElementById("fieldEditorToast"),"字段名称不能为空",false); clearToast(document.getElementById("fieldEditorToast")); return; }
+    if(EDITING_FIELD_PATH === "" || EDITING_FIELD_PATH === null){
+      const belong = document.getElementById("fe_belong").value;
+      if(belong === "sub"){
+        const parentName = document.getElementById("fe_parent").value;
+        if(!parentName){ toast(document.getElementById("fieldEditorToast"),"请选择归属父字段",false); clearToast(document.getElementById("fieldEditorToast")); return; }
+        const parent = CURRENT_FIELDS.find(f => f.name === parentName);
+        if(!parent){ toast(document.getElementById("fieldEditorToast"),"父字段不存在",false); clearToast(document.getElementById("fieldEditorToast")); return; }
+        if(!parent.subfields) parent.subfields = [];
+        parent.subfields.push(field);
+        EDITING_FIELD_PATH = parentName + "." + field.name;
+      } else {
+        CURRENT_FIELDS.push(field);
+        EDITING_FIELD_PATH = field.name;
+      }
+    } else {
+      const result = getFieldParentAndIndex(CURRENT_FIELDS, EDITING_FIELD_PATH);
+      if(result && result.idx >= 0){
+        field.subfields = result.list[result.idx].subfields || [];
+        result.list[result.idx] = field;
+      } else {
+        CURRENT_FIELDS.push(field);
+        EDITING_FIELD_PATH = field.name;
+      }
+    }
+    await jput("/api/config/fields", CURRENT_FIELDS);
+    toast(document.getElementById("fieldEditorToast"),"字段已保存",true);
+    fillFieldEditor(field);
+    renderFieldList();
+    updateFieldStat();
+  }catch(e){
+    console.error("saveFieldProps error:", e);
+    toast(document.getElementById("fieldEditorToast"),"保存失败："+e.message,false);
+  }
+  clearToast(document.getElementById("fieldEditorToast"));
+}
+
+async function deleteFieldByPath(path){
+  try{
+    if(!path) return;
+    const f = getFieldByPath(CURRENT_FIELDS, path);
+    if(!f) return;
+    if(!confirm("确认删除字段："+(f.name||"")+"？")) return;
+    const result = getFieldParentAndIndex(CURRENT_FIELDS, path);
+    if(result && result.idx >= 0) result.list.splice(result.idx, 1);
+    // 如果删除的是当前编辑的字段，清空编辑器
+    if(EDITING_FIELD_PATH === path || (EDITING_FIELD_PATH && EDITING_FIELD_PATH.startsWith(path+"."))){
+      EDITING_FIELD_PATH = null;
+      document.getElementById("fieldEditor").style.display = "none";
+      document.getElementById("fieldEditorPlaceholder").style.display = "flex";
+    }
+    await jput("/api/config/fields", CURRENT_FIELDS);
+    toast(document.getElementById("fieldEditorToast"),"字段已删除",true);
+    renderFieldList();
+    updateFieldStat();
+  }catch(e){
+    console.error("deleteFieldByPath error:", e);
+    toast(document.getElementById("fieldEditorToast"),"删除失败："+e.message,false);
+  }
+  clearToast(document.getElementById("fieldEditorToast"));
+}
+
+function deleteCurrentField(){
+  if(!EDITING_FIELD_PATH){ toast(document.getElementById("fieldEditorToast"),"请先选择字段",false); clearToast(document.getElementById("fieldEditorToast")); return; }
+  deleteFieldByPath(EDITING_FIELD_PATH);
+}
+
+// =============== 处理参数 ===============
+async function saveText(){
+  const body={ date_format:document.getElementById("t_date_format").value, amount_unit:document.getElementById("t_amount_unit").value, max_input_length:parseInt(document.getElementById("t_max_input_length").value), chunk_size:parseInt(document.getElementById("t_chunk_size").value), retry_count:parseInt(document.getElementById("t_retry_count").value), timeout:parseInt(document.getElementById("t_timeout").value), allow_guess:document.getElementById("t_allow_guess").checked };
+  try{ await jput("/api/config/text",body); toast(document.getElementById("textToast"),"已保存",true); }
+  catch(e){ toast(document.getElementById("textToast"),"保存失败："+e.message,false); }
+  clearToast(document.getElementById("textToast"));
+}
+
+// =============== 在线测试 ===============
+async function runExtract(){
+  const raw = document.getElementById("raw_text").value;
+  if(!raw.trim()){ toast(document.getElementById("testToast"),"请先输入原文",false); return; }
+  document.getElementById("result").textContent = "提取中...";
+  try{
+    const r = await fetch(API+"/api/extract", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({raw_text:raw})});
+    const data = await r.json();
+    if(!r.ok){ document.getElementById("result").textContent = JSON.stringify(data,null,2); toast(document.getElementById("testToast"), data.detail||"提取失败", false); return; }
+    document.getElementById("result").textContent = JSON.stringify(data.data, null, 2);
+    toast(document.getElementById("testToast"), "提取成功", true);
+  }catch(e){ document.getElementById("result").textContent = String(e); toast(document.getElementById("testToast"),"网络错误",false); }
+}
+
+function clearResult(){
+  document.getElementById("raw_text").value = "";
+  document.getElementById("result").textContent = "点击「开始提取」后此处显示结果";
+}
+
+// =============== Tab 切换 + 初始化 ===============
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-"+btn.dataset.tab).classList.add("active");
+  };
+});
+
+loadProviders().then(loadConfig);
+</script>
+</body>
+</html>
